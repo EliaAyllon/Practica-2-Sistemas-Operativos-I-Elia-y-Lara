@@ -12,7 +12,7 @@ static int fd;
 static int soy_padre = 1;         
 static pid_t hijos[MAX_PROCS];    
 
-static void imprimir_evento(char letra, pid_t pid){
+static void imprimir_numero(char letra, pid_t pid){
     char texto[32];
     char digitos[16];
     int n = 0;
@@ -27,13 +27,16 @@ static void imprimir_evento(char letra, pid_t pid){
         digitos[n++] = '0' + numero % 10;
         numero = numero / 10;
     }
-    texto[i++] = letra;
-    texto[i++] = '(';
+    if (letra != '\0') {
+        texto[i++] = letra;
+        texto[i++] = '(';
+    }
     while (n > 0){
         texto[i++] = digitos[--n];
     }                  
-        
-    texto[i++] = ')';
+    if (letra != '\0') {
+        texto[i++] = ')';
+    }
     texto[i++] = '\n';
     write(1, texto, i);
 }
@@ -114,7 +117,7 @@ static void manejadora_sigterm(int sig){
     while (waitpid(-1, &estado, 0) > 0){
         decrementar_vivos();
     }
-    imprimir_evento('M', getpid());
+    imprimir_numero('M', getpid());
     exit(0);
 }
 
@@ -167,18 +170,20 @@ static void crear_filial(void){
 
     if (pid == -1) {         
         decrementar_vivos();
+        // pone en pausa las señales de bloqueo y guarda en anterior
+        // cómo están configuradas mis señales ahora mismo
         sigprocmask(SIG_SETMASK, &anterior, NULL);
         return;
     }
 
     if (pid == 0) {
-        /* ---- Codigo del hijo ---- */
+        // Codigo del hijo
         soy_padre = 0;
         for (i = 0; i < MAX_PROCS; i++){
             hijos[i] = 0;
         }   
         srand(getpid());               
-        imprimir_evento('V', getpid());  
+        imprimir_numero('V', getpid());  
 
         close(fd);                       
         fd = open(FICHERO, O_RDWR);      
@@ -261,6 +266,8 @@ int main(int argc, char *argv[]){
     }
 
     srand(getpid());
+
+    imprimir_numero('\0', max_procesos);
 
     configurar_senal.sa_handler = manejadora_sigchld;
     sigemptyset(&configurar_senal.sa_mask);
